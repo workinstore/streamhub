@@ -8438,3 +8438,30 @@ async function sondarEReproduzir(track, link, video, iframe, index) {
         firebase.auth().onAuthStateChanged(iniciar);
     }
 })();
+
+// ==========================================
+// BARRA DE ROLAGEM SUAVE AO USAR O ROLLER (SOMENTE DESKTOP)
+// ==========================================
+(function () {
+    const mq = window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)');
+    const timers = new WeakMap();
+    function sync() { document.documentElement.classList.toggle('wheel-sb', mq.matches); }
+    sync();
+    (mq.addEventListener ? mq.addEventListener('change', sync) : mq.addListener(sync));
+    function scrollableParent(el) {
+        while (el && el !== document.body && el !== document.documentElement) {
+            const s = getComputedStyle(el);
+            if (/(auto|scroll)/.test(s.overflowY + s.overflowX) &&
+                (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)) return el;
+            el = el.parentElement;
+        }
+        return document.documentElement;
+    }
+    window.addEventListener('wheel', function (e) {
+        if (!mq.matches) return;
+        const el = scrollableParent(e.target);
+        el.classList.add('sb-active');
+        clearTimeout(timers.get(el));
+        timers.set(el, setTimeout(function () { el.classList.remove('sb-active'); }, 900));
+    }, { passive: true });
+})();
