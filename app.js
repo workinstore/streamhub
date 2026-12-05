@@ -273,14 +273,44 @@ function lerDuracaoDeArquivo(track) {
 // ===== VISUALIZAÇÕES =====
 // YouTube: views públicas vindas da API. Links diretos: reproduções do usuário dentro do app.
 const viewsYoutubeCache = {};
+// Contagem de reproduções guardada na conta do usuário (usuarios/<uid>/views_midias),
+// para não zerar ao sair da conta ou trocar de aparelho.
+let viewsDaConta = {};
 function chaveViewsLocais() { return 'midiaViewsApp_' + (currentUserUid || 'anon'); }
-function lerViewsLocais() { try { return JSON.parse(localStorage.getItem(chaveViewsLocais()) || '{}'); } catch (e) { return {}; } }
+function lerViewsLocaisAntigas() { try { return JSON.parse(localStorage.getItem(chaveViewsLocais()) || '{}'); } catch (e) { return {}; } }
+function lerViewsLocais() { return viewsDaConta; }
 function idViewLocal(track) { return String((track && track.link) || (track && track.título) || ''); }
+// Chaves do banco não aceitam . # $ / [ ] — gera um código curto e estável para cada mídia
+function chaveViewBanco(k) {
+    let h1 = 0x811c9dc5, h2 = 5381;
+    for (let i = 0; i < k.length; i++) { const c = k.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = (Math.imul(h2, 33) + c) >>> 0; }
+    return 'v' + h1.toString(36) + h2.toString(36);
+}
+function refViewsConta(sub) { return firebase.database().ref(`usuarios/${currentUserUid}/views_midias` + (sub ? '/' + sub : '')); }
+async function carregarViewsDaConta(salvas) {
+    viewsDaConta = {};
+    const dados = salvas || {};
+    Object.keys(dados).forEach(id => { const it = dados[id]; if (it && it.link) viewsDaConta[it.link] = Number(it.total) || 0; });
+    // Leva para a conta as contagens antigas que estavam só neste aparelho
+    if (!currentUserUid) return;
+    const antigas = lerViewsLocaisAntigas();
+    const pend = Object.keys(antigas).filter(k => antigas[k] > (viewsDaConta[k] || 0));
+    for (const k of pend) {
+        try { await refViewsConta(chaveViewBanco(k)).update({ link: k, total: antigas[k] }); viewsDaConta[k] = antigas[k]; } catch (e) {}
+    }
+    if (pend.length) { try { localStorage.removeItem(chaveViewsLocais()); } catch (e) {} }
+}
 function registrarViewLocal(track) {
     if (!track || extractYoutubeId(track.link || '')) return;
-    const mapa = lerViewsLocais(); const k = idViewLocal(track); if (!k) return;
-    mapa[k] = (mapa[k] || 0) + 1;
-    try { localStorage.setItem(chaveViewsLocais(), JSON.stringify(mapa)); } catch (e) {}
+    const k = idViewLocal(track); if (!k) return;
+    viewsDaConta[k] = (viewsDaConta[k] || 0) + 1;
+    if (!currentUserUid) return;
+    const ref = refViewsConta(chaveViewBanco(k));
+    ref.child('link').set(k).catch(() => {});
+    ref.child('total').transaction(n => (Number(n) || 0) + 1).then(r => {
+        if (r && r.committed && r.snapshot) { viewsDaConta[k] = Number(r.snapshot.val()) || viewsDaConta[k]; }
+    }).catch(e => console.error('Erro ao salvar visualização:', e));
+    ref.child('ultima').set(Date.now()).catch(() => {});
 }
 function formatarViews(n) {
     if (typeof n !== 'number' || !isFinite(n)) return '';
@@ -594,6 +624,7 @@ function checkSession() {
                 CONFIG.FIREBASE_URL = perfil.firebaseUrl;
                 CONFIG.YT_API_KEY = YT_API_KEY_GLOBAL;
                 carregarFavoritosDoPerfil(perfil.favoritos);
+                await carregarViewsDaConta(perfil.views_midias);
                 
                 aplicarCorTema(perfil.cor_tema || "#ff0000");
                 posicionarSetaPelaCor(perfil.cor_tema || "#ff0000");
@@ -730,7 +761,7 @@ function handleLogoutActions() {
 
 function limparInterfaceLocal() {
     document.body.className = ""; 
-    currentUserUid = ""; CONFIG.FIREBASE_URL = ""; CONFIG.YT_API_KEY = YT_API_KEY_GLOBAL;
+    currentUserUid = ""; viewsDaConta = {}; CONFIG.FIREBASE_URL = ""; CONFIG.YT_API_KEY = YT_API_KEY_GLOBAL;
     if (ytPlayer) { try { ytPlayer.stopVideo(); } catch(e){} }
     if (document.getElementById('universal-player')) document.getElementById('universal-player').src = "";
     try { pararStreamAtual(); } catch (e) {}
