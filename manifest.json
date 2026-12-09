@@ -4,14 +4,14 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0b0e14",
-  "theme_color": "#0b0e14",
+  "background_color": "##ffe5e5",
+  "theme_color": "##e60000",
   "icons": [
     {
       "src": "sh.png",
-      "sizes": "128x128",
+      "sizes": "any",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
