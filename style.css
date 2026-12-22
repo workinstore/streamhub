@@ -3904,3 +3904,14 @@ body.comunidade-aberta { overflow: hidden; }
         border-radius: 8px !important;
     }
 }
+
+/* Links clicáveis nas descrições do acervo e do Mini YouTube. */
+.video-desc-text .descricao-link,
+.guest-watch-desc .descricao-link {
+    color: var(--theme-color);
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+.descricao-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.media-cover-upload-block small { display: block; margin-top: 6px; color: var(--text-gray); font-size: 0.8rem; }
+.preview-fields { min-width: 0; }
